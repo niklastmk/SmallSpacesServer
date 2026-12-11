@@ -1326,6 +1326,11 @@ app.get('/', (req, res) => {
     });
 });
 
+// Privacy policy (linked from the store page and the game's data sharing question)
+app.get('/privacy', (req, res) => {
+    res.sendFile(path.join(__dirname, 'privacy.html'));
+});
+
 // Health check
 app.get('/api/health', (req, res) => {
     res.json({ status: 'OK', message: 'Small Spaces Design Server is running' });
