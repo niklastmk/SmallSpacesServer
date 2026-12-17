@@ -1671,6 +1671,10 @@ module.exports = {
     // For other sections (Overview shows the same crash-free number).
     crashFree,
     crashFreeByPlatform,
+    // For the sync tool's list (sync.js).
+    loadReports,
+    latestStack,
+    setStatus,
     // Pure helpers, exported for tests.
     gpuFamily, gpuShort, osFamily, memoryBucket, reportPlatform, parseFrame, parseStack, frameLabel, issueTitle, activityOf, shownStatus
 };

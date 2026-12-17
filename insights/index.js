@@ -8,6 +8,7 @@
 //   routes.js       POST /api/v2/collect, POST /api/v2/crashes, GET /api/admin/v2/health
 //   old-game-routes.js  what game versions from before November 2026 call
 //   admin.js        the dashboard: sign-in, /api/admin/v2/q and /do, the pages under /insights
+//   sync.js         the crash list for the team's sync tool, with a key of its own
 //   queries/        what the dashboard asks the database (worker thread)
 //   main-actions/   dashboard actions that need the network or the main server's files
 //   worker.js       the worker thread: spool -> database, crash archives, admin answers
@@ -20,6 +21,7 @@ const { createSpool } = require('./spool');
 const routes = require('./routes');
 const admin = require('./admin');
 const oldGameRoutes = require('./old-game-routes');
+const sync = require('./sync');
 
 const RESTART_MIN_MS = 5 * 1000;
 const RESTART_MAX_MS = 60 * 1000;
@@ -136,6 +138,7 @@ function mount(app, options) {
         routes.register(app, { ...options, spool, ask, poke, log: console });
         oldGameRoutes.register(app, { ...options, spool, poke, log: console });
         admin.register(app, { ...options, spool, ask, poke, log: console });
+        sync.register(app, { ...options, ask, log: console });
         startWorker();
         console.log(`Insights store enabled (spool: ${spool.dir})`);
         return true;

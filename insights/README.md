@@ -18,6 +18,7 @@ If the database cannot be opened, the worker says so once in the log and tries a
 | `index.js` | The only file `server.js` uses. `mount()` registers the routes and starts the worker. `legacySessionStart()`, `legacyEvents()` and `legacyCrash()` copy what the old routes receive into the spool. `ask(type, params)` sends a question to the worker and returns a promise for the answer. `stop()` ends the worker. |
 | `routes.js` | `POST /api/v2/collect`, `POST /api/v2/crashes`, `GET /api/admin/v2/health`. |
 | `admin.js` | The dashboard's routes: sign-in, `GET /api/admin/v2/q/<card>`, `POST /api/admin/v2/do/<action>`, thumbnails, crash archive download, and the interface files under `/insights`. |
+| `sync.js` | The crash list for the team's sync tool and marking an issue fixed or open, with a key of its own (`INSIGHTS_SYNC_KEY`). See below. |
 | `import.js` | One-time import of what the old routes stored before this store existed (`crashes_metadata.json`, `analytics/sessions.*`, `analytics/events.*`). Runs in the worker in small steps, can be interrupted, never changes the old files. Progress is in the health answer (`import`). |
 | `retention.js` | How long events, crash reports and sessions are kept (settings in `meta`, changed on the dashboard's Settings page), the nightly prune at 03:00 UTC, and the mark that keeps deleted crash reports from coming back. Defaults: events 90 days, crash reports 90 days, sessions for ever. |
 | `queries/` | What the dashboard asks the database, one file per section. Runs in the worker. Its `README.md` says how to add a card or an action. |
@@ -114,6 +115,15 @@ The interface is served at `/insights` from `../insights-ui/dist` (built with `n
 
 Local data to look at: `node scripts/seed-insights.js <throwaway folder>`, then start the server with `RAILWAY_VOLUME_MOUNT_PATH=<that folder>`.
 
+## Sync tool
+
+The sync tool keeps the team's Bug Reports board and the crash issues in step. Its two routes take the header `x-sync-key` with the value of `INSIGHTS_SYNC_KEY` (at least 32 characters). Without that variable they answer `404`. The key opens nothing else, and the admin key does not open them.
+
+- `GET /api/sync/v1/crashes`: `{ recent_days, steam_build, issues, together }`. Every crash issue that still has reports: `key`, `status`, `title`, `category`, `message`, `frames` (top 8), `players`, `players_recent` (last 7 days), `reports`, `platforms` (players per platform), `first_seen`, `last_seen`, `newest_steam_build`. `?together=12.14,20.21` also counts the players of several issues as one. It holds no install IDs, and user names inside paths are cut.
+- `POST /api/sync/v1/crashes/status` with `{ "ids": ["SS-12"], "status": "fixed" }` or `"open"`.
+
+Reading the list also finds issues that came back: an issue marked fixed becomes Regressed when a report arrives from a Steam build newer than the public one that was out when it was marked. This works while the game has no version of its own (`ProjectVersion` is not set, every build is `unversioned`).
+
 ## Database
 
 Tables: `meta` (holds `schema_version` and settings), `spool_offsets`, `installs`, `sessions`, `events`, `install_days`, `crashes`, `crash_groups` (crash issues, with status and notes), `build_markers`, `counters` (per-day counts of things that are not events, such as abandoned crash uploads) and `admin_log` (what was changed from the dashboard). The schema is in `db.js`. To change it, add a migration at the end of `MIGRATIONS` and raise `SCHEMA_VERSION`. A session field added to `events.json` gets its column by itself at the next start.
@@ -126,6 +136,7 @@ Tables: `meta` (holds `schema_version` and settings), `spool_offsets`, `installs
 cd server
 npm install
 node scripts/check-insights.js [port]
+node scripts/check-insights-sync.js [port]
 ```
 
 It starts `server.js` on `127.0.0.1` with a temporary storage folder, sends requests, reads the database and prints one numbered `PASS` or `FAIL` line per check. It never contacts production. It needs Node 22.5 or newer.
