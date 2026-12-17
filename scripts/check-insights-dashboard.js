@@ -97,6 +97,11 @@ async function main() {
         Boolean(health && health.tables && health.spool.backlog_bytes === 0 && health.worker.lines_failed === 0 && health.tables.events > 1000 && health.tables.crashes > 10),
         health && { tables: health.tables, failed: health.worker.lines_failed, last_error: health.worker.last_error });
 
+    // The worker reads the Overview cards by itself after a start (worker.js, warm()).
+    for (let i = 0; i < 150 && !/dashboard data read ahead in/.test(serverOutput); i++) await sleep(200);
+    check('after the start the worker has read the Overview data ahead, without an error',
+        /dashboard data read ahead in/.test(serverOutput) && !/ahead failed/.test(serverOutput), (/read ahead in [0-9.]+ s/.exec(serverOutput) || [null])[0]);
+
     // --- Sign-in ---------------------------------------------------------
     const none = await call('GET', '/api/admin/v2/frame');
     check('no session: the frame is refused with 401', none.status === 401 && none.json.error === 'signed_out', none.status);

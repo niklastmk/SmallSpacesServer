@@ -327,6 +327,8 @@ function open(file) {
         raw.exec('PRAGMA journal_mode = WAL');
         raw.exec('PRAGMA synchronous = NORMAL');
         raw.exec('PRAGMA busy_timeout = 5000');
+        // SQLite keeps 2 MB of pages by default; the dashboard's cards read far more than that.
+        raw.exec('PRAGMA cache_size = -65536');
         db.schemaVersion = migrate(db);
     } catch (error) {
         try { raw.close(); } catch (closeError) { /* nothing to close */ }

@@ -19,7 +19,8 @@ const crypto = require('crypto');
 
 const COOKIE = 'insights_session';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
-const ASK_MS = 20 * 1000;
+// Just under the 30 seconds after which the dashboard itself gives up.
+const ASK_MS = 28 * 1000;
 const NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 
 const expectedKey = () => (typeof process.env.ADMIN_RESET_KEY === 'string' && process.env.ADMIN_RESET_KEY !== '' ? process.env.ADMIN_RESET_KEY : null);

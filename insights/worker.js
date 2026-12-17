@@ -32,6 +32,8 @@ const KEEP_SPOOL_DAYS = 7;
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+const WARM_EVERY_MS = 10 * MINUTE;     // how often the Overview cards are read again
+const WARM_GAP_MS = 250;              // between two of them, for questions and new records
 const MAX_CLOCK_CORRECTION_MS = DAY;
 const MAX_EVENT_AGE_MS = 90 * DAY;    // raw events are kept 90 days
 const MAX_EVENT_AHEAD_MS = 10 * MINUTE;
@@ -628,9 +630,40 @@ function tick() {
     schedule(more ? 0 : POLL_MS);
 }
 
+// Reads the Overview cards one at a time, straight after a start and every ten
+// minutes, so their data is in memory when somebody opens the dashboard.
+let warmTimer = null;
+let warmIndex = 0;
+let warmStartedAt = 0;
+let warmedOnce = false;
+function warm() {
+    warmTimer = null;
+    if (stopped) return;
+    let delay = WARM_GAP_MS;
+    if (!db || legacyImport.running()) {
+        delay = POLL_MS;
+    } else if (warmIndex < queries.WARM_CARDS.length) {
+        if (warmIndex === 0) warmStartedAt = Date.now();
+        const name = queries.WARM_CARDS[warmIndex++];
+        try {
+            queries.warmCard(db, storageDir, name);
+        } catch (error) {
+            logError(`reading ${name} ahead failed:`, String((error && error.message) || error));
+        }
+    } else {
+        if (!warmedOnce) log(`dashboard data read ahead in ${((Date.now() - warmStartedAt) / 1000).toFixed(1)} s`);
+        warmedOnce = true;
+        warmIndex = 0;
+        delay = WARM_EVERY_MS;
+    }
+    warmTimer = setTimeout(warm, delay);
+}
+
 function shutdown() {
     if (stopped) return;
     stopped = true;
+    if (warmTimer) clearTimeout(warmTimer);
+    warmTimer = null;
     if (timer) clearTimeout(timer.handle);
     timer = null;
     if (db) {
@@ -663,3 +696,4 @@ parentPort.on('message', (message) => {
 });
 
 schedule(0);
+warmTimer = setTimeout(warm, WARM_GAP_MS);

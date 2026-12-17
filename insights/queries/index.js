@@ -108,6 +108,16 @@ function frame(db) {
     };
 }
 
+// The cards of the Overview page, which the dashboard opens with. The worker
+// answers them by itself after a start and now and then (see worker.js), so the
+// parts of the database they read are in memory before somebody asks: read from
+// the disk for the first time, they took longer together than a request may wait.
+const WARM_CARDS = Object.keys(cards).filter((name) => name.startsWith('overview.')).sort();
+
+function warmCard(db, storageDir, name) {
+    cardAnswer(db, storageDir, { card: name, params: { range: '30d' } });
+}
+
 // The asks the worker registers. `need` gives the open database or throws.
 function asks(need, storageDir) {
     return {
@@ -126,4 +136,4 @@ function asks(need, storageDir) {
     };
 }
 
-module.exports = { asks, cards, actions, loadErrors };
+module.exports = { asks, cards, actions, loadErrors, WARM_CARDS, warmCard };
